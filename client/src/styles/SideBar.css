@@ -1,0 +1,37 @@
+.admin-sidebar {
+    position: fixed;
+    top: 60px;
+    left: 0;
+    width: 220px;
+    height: calc(100vh - 60px);
+
+    display: flex;
+    align-items: start;
+    justify-content: center;
+}
+
+.admin-sidebar-nav {
+    display: flex;
+    flex-direction: column;
+    gap: 15px;
+    width: 100%;
+    padding: 20px;
+}
+
+.admin-sidebar-link {
+    padding: 12px 16px;
+    border-radius: 8px;
+    text-decoration: none;
+    color: #212529;
+    font-size: 16px;
+    transition: background-color 0.2s;
+}
+
+.admin-sidebar-link:hover {
+    background-color: #f1f3f5;
+}
+
+.admin-sidebar-link.active {
+    background-color: #212529;
+    color: white;
+}

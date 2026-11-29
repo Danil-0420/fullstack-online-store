@@ -1,18 +1,17 @@
 import {NavLink} from "react-router-dom";
-
+import '../styles/SideBar.css'
 
 const SideBar = () => {
-
     return (
         <aside className="admin-sidebar">
-            <nav>
-                <NavLink className='d-flex flex-column text-black text-decoration-none fs-5' to='/admin/orders'>
+            <nav className="admin-sidebar-nav">
+                <NavLink className="admin-sidebar-link" to="/admin/orders">
                     All orders
                 </NavLink>
-                <NavLink className='d-flex flex-column text-black text-decoration-none fs-5' to='/admin/product'>
+                <NavLink className="admin-sidebar-link" to="/admin/product">
                     Add features
                 </NavLink>
-                <NavLink className='d-flex flex-column text-black text-decoration-none fs-5' to='/admin/analytics'>
+                <NavLink className="admin-sidebar-link" to="/admin/analytics">
                     Analytics
                 </NavLink>
             </nav>

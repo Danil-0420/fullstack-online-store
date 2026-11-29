@@ -1,12 +1,11 @@
 import React, {useEffect, useState} from 'react';
-import {fetchAdminOrder, updateOrder} from "../http/orderAPI";
+import {fetchAdminOrder, shipOrder, updateOrder} from "../http/orderAPI";
 import {useNavigate, useParams} from "react-router-dom";
 import {Badge, Button, Card, Col, Container, Image, OverlayTrigger, Row, Spinner, Tooltip} from "react-bootstrap";
 import {PRODUCT_ROUTE} from "../utils/const";
 import info from "../assets/info.png";
-import UpdateOrderStatus from "../components/Modals/UpdateOrderStatus";
+import OrderActionModal from "../components/Modals/OrderActionModal";
 import NotificationToast from "../components/UI/NotificationToast";
-import CancelOrder from "../components/Modals/CancelOrder";
 
 
 const AdminOneOrderPage = () => {
@@ -15,12 +14,12 @@ const AdminOneOrderPage = () => {
     const [loading, setLoading] = useState(true)
     const [error, setError] = useState(null)
     const navigate = useNavigate();
-    const [changeVisible, setChangeVisible] = useState(false);
-    const [changeError, setChangeError] = useState(null)
-    const [changeLoading, setChangeLoading] = useState(false)
-    const [toastMessage, setToastMessage] = useState('')
+    const [selectedAction, setSelectedAction] = useState(null)
     const [toastVisible, setToastVisible] = useState(false)
-    const [selectedStatus, setSelectedStatus] = useState('')
+    const [toastMessage, setToastMessage] = useState(null)
+    const [errorChangeOrder, setErrorChangeOrder] = useState(null)
+    const [actionLoading, setActionLoading] = useState(false)
+
 
     const {id} = useParams()
 
@@ -42,7 +41,7 @@ const AdminOneOrderPage = () => {
 
         }).catch(err => {
             if(!cancelled){
-                setError("Error getting order data")
+                setError(err.response?.data?.message || "Error getting order data")
             }
         }).finally(()=>
         {
@@ -102,32 +101,108 @@ const AdminOneOrderPage = () => {
 
     const trackingWebsites = deliveryWebsites[deliveryCompany]?.website
 
-    // const updateOrderStatus = async () => {
-    //     if(changeLoading) return
-    //
-    //     try{
-    //         setChangeLoading(true)
-    //         setChangeError('')
-    //
-    //         const data = await updateOrder(order.id, selectedStatus)
-    //         setOrder((prevOrder) => ({
-    //             ...prevOrder,
-    //             status: data.status
-    //         }))
-    //
-    //         setChangeVisible(false)
-    //
-    //         setToastMessage('Order status has been updated successfully.')
-    //         setToastVisible(true)
-    //
-    //     }catch(err){
-    //         setChangeError(
-    //             err.response?.data?.message || "Failed to update order status"
-    //         )
-    //     } finally {
-    //         setChangeLoading(false)
-    //     }
-    // }
+    const orderActions = {
+        Created: [
+            {label: "Start processing", status: "Processing"},
+            {label: "Cancel order", status: "Cancelled"}
+        ],
+        Processing: [
+            {label: "Ship order", status: "Shipped"},
+            {label: "Cancel order", status: "Cancelled"}
+        ],
+        Shipped: [
+            {label: "Mark as delivered", status: "Delivered"}
+        ],
+        Delivered: [],
+        Cancelled: []
+    }
+
+    const availableActions = orderActions[order.status] || []
+
+    const handleOrderAction = (newStatus) => {
+        setSelectedAction(newStatus)
+        setErrorChangeOrder(null)
+    }
+    const handleCloseModal = () => {
+        setSelectedAction(null)
+    }
+
+    const handleUpdateStatus = async (newStatus) => {
+        if(actionLoading) return
+
+        try{
+            setActionLoading(true)
+            const data = await updateOrder(order.id, newStatus)
+            setOrder(prev =>({
+                ...prev,
+                status: data.status
+            }))
+            handleCloseModal()
+            setToastVisible(true)
+            setToastMessage("Order status updated successfully")
+
+        }
+        catch(err){
+            setErrorChangeOrder(err.response?.data?.message || "Failed to update order")
+        }finally{
+            setActionLoading(false)
+        }
+    }
+
+    const handleShipOrder = async (trackingNumber)=>{
+        if(actionLoading) return
+        try{
+            setActionLoading(true)
+            const data = await shipOrder(order.id, trackingNumber)
+
+            setOrder(prev =>({
+                ...prev,
+                status: "Shipped",
+                delivery: {
+                    ...prev.delivery,
+                    tracking_number: trackingNumber
+                }
+            }))
+            handleCloseModal()
+            setToastVisible(true)
+            setToastMessage("Order status updated successfully")
+
+        }catch(err){
+            setErrorChangeOrder(err.response?.data?.message || "Failed to update order")
+        }finally{
+            setActionLoading(false)
+        }
+    }
+
+    const handleConfirmAction = (trackingNumber)=>{
+        if(selectedAction === "Shipped"){
+            return handleShipOrder(trackingNumber)
+        }else{
+            return handleUpdateStatus(selectedAction)
+        }
+    }
+
+    const modalConfig = {
+        Processing: {
+            title: "Start processing",
+            message: "Are you sure you want to process this order?",
+        },
+        Shipped: {
+            title: "Ship order",
+            message: "To ship order you need provide tracking number",
+        },
+        Delivered: {
+            title: "Mark as delivered",
+            message: "Are you sure you want to mark this order as delivered?",
+        },
+        Cancelled: {
+            title: "Cancel order",
+            message: "Are you sure you want to cancel order?",
+        }
+    }
+
+
+
 
     return (
         <Container>
@@ -262,33 +337,33 @@ const AdminOneOrderPage = () => {
                         </Row>
                     </Card>
 
-                    
+                    <div className='d-flex justify-content-between align-items-center mx-1'>
+                        {availableActions.map((action)=>(
+                            <Button key={action.status} onClick={()=> handleOrderAction(action.status)}>
+                                {action.label}
+                            </Button>
+                            ))}
+                    </div>
+                    <OrderActionModal
+                    show={selectedAction !== null}
+                    onHide={() => setSelectedAction(null)}
+                    title={modalConfig[selectedAction]?.title}
+                    message={modalConfig[selectedAction]?.message}
+                    selectedAction={selectedAction}
+                    onConfirm={handleConfirmAction}
+                    error={errorChangeOrder}
+                    actionLoading={actionLoading}
+                    />
 
-                    {/*{!["Cancelled", "Delivered"].includes(order.status) && (*/}
-                    {/*    <Button variant='danger' onClick={()=>{*/}
-                    {/*        setChangeError('')*/}
-                    {/*        setChangeVisible(true)*/}
-                    {/*    }}>Cancel order</Button>*/}
-                    {/*)}*/}
-                    {/*<UpdateOrderStatus*/}
-                    {/*    onConfirm={updateOrderStatus}*/}
-                    {/*    show={changeVisible}*/}
-                    {/*    onHide={() => setChangeVisible(false)}*/}
-                    {/*    loading={changeLoading}*/}
-                    {/*    order={order}*/}
-                    {/*    selectedStatus={selectedStatus}*/}
-                    {/*    onStatusChange={setSelectedStatus}*/}
-                    {/*    changeError={changeError}*/}
-                    {/*/>*/}
                 </Col>
             </Row>
-            {/*<NotificationToast*/}
-            {/*    show={toastVisible}*/}
-            {/*    onClose={()=> setToastVisible(false)}*/}
-            {/*    title="Order status updated"*/}
-            {/*    message={toastMessage}*/}
-            {/*    variant="success"*/}
-            {/*/>*/}
+            <NotificationToast
+                show={toastVisible}
+                onClose={()=> setToastVisible(false)}
+                title="Order status updated"
+                message={toastMessage}
+                variant="success"
+            />
         </Container>
     );
 };

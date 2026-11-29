@@ -3,6 +3,7 @@ import {useEffect, useState} from "react";
 import {fetchOneProduct} from "../http/productAPI";
 import {useParams} from "react-router-dom";
 import {addProductToBasket} from "../http/basketAPI"
+import Feedback from "../components/Feedback";
 
 const ProductPage = () => {
     const [product, setProduct] = useState({
@@ -260,6 +261,8 @@ const ProductPage = () => {
                     </Card.Body>
                 </Card>
             </section>
+
+            <Feedback/>
         </Container>
     );
 };

@@ -1,6 +1,6 @@
 const {Op} = require('sequelize')
 const ApiError = require('../error/ApiError')
-const {Rating, Order_item} = require('../models/models')
+const {Rating, Order_item, User} = require('../models/models')
 const {Order} = require('../models/models')
 
 
@@ -11,7 +11,15 @@ class ratingController {
         try{
             const {id} = req.params
 
-            const feedback = await Rating.findAll({where: {id}})
+            const feedback = await Rating.findAll({
+                where: {productId: id},
+                include: [
+                    {
+                        model: User,
+                        attributes: ['user_name']
+                    }
+                ]
+            })
 
             return res.json({feedback})
         } catch(e){
@@ -19,7 +27,7 @@ class ratingController {
         }
     }
 
-    async addRating(req, res, next) {
+    async addFeedback(req, res, next) {
         try {
             const {productId, rate, feedback} = req.body
 
@@ -29,37 +37,40 @@ class ratingController {
                 )
             }
 
-            if (rate < 1 || rate > 5) {
+            if (!Number.isInteger(rate) || rate < 1 || rate > 5) {
                 return next(
-                    ApiError.badRequest('Rating must be between 1 and 5')
+                    ApiError.badRequest('Rating must be an integer between 1 and 5')
                 )
             }
 
-            const orders = await Order.findAll({
-                where: {
-                    userId: req.user.id,
-                    status: 'Delivered'
-                },
-                attributes: ['id']
-            })
+            let normalizedFeedback = null
 
-            if (!orders.length) {
-                return next(
-                    ApiError.badRequest(
-                        'You must buy and receive the product before rating it'
-                    )
-                )
+            if(feedback !== undefined && feedback !== null){
+                if(typeof feedback !== 'string'){
+                    return next(ApiError.badRequest('Feedback must be a string'))
+                }
+                normalizedFeedback = feedback.trim()
+                if(normalizedFeedback.length > 200){
+                    return next(ApiError.badRequest("Feedback must not exceed 200 characters"))
+                }
             }
 
-            const orderIds = orders.map(order => order.id)
 
             const boughtProduct = await Order_item.findOne({
                 where: {
-                    productId,
-                    orderId: {
-                        [Op.in]: orderIds
+                    productId
+                },
+                include: [
+                    {
+                        model: Order,
+                        where: {
+                            userId: req.user.id,
+                            status: "Delivered"
+                        },
+                        attributes: ['id'],
+                        required: true
                     }
-                }
+                ]
             })
 
             if (!boughtProduct) {
@@ -87,25 +98,33 @@ class ratingController {
                 userId: req.user.id,
                 productId,
                 rate,
-                feedback
+                feedback: normalizedFeedback
             })
 
             return res.status(201).json(rating)
         } catch (e) {
+            if(e.name === "SequelizeUniqueConstraintError"){
+                return next(ApiError.badRequest('You have already rated this product'))
+            }
             next(ApiError.badRequest(e.message))
         }
     }
 
     async deleteFeedback(req, res, next){
-        const {id} = req.params
 
-        const deleteRating = await Rating.destroy({where: {productId: id, userId: req.user.id}})
+        try{
+            const {id} = req.params
 
-        if(!deleteRating){
-            return res.json("There is no such feedback")
+            const deleteRating = await Rating.destroy({where: {id: id}})
+
+            if(!deleteRating){
+                return res.json("There is no such feedback")
+            }
+
+            return res.json("Feedback deleted")
+        }catch(e){
+            next(ApiError.badRequest(e.message))
         }
-
-        return res.json("Feedback deleted")
 
 
     }

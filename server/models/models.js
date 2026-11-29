@@ -45,8 +45,13 @@ const Basket_Item = sequelize.define('basket_item', {
 const Rating = sequelize.define('rating', {
     id: {primaryKey: true, type: DataTypes.INTEGER, allowNull: false, autoIncrement: true},
     rate: {type: DataTypes.INTEGER, allowNull: false},
-    feedback:{type: DataTypes.TEXT, allowNull: true}
-})
+    feedback:{type: DataTypes.STRING(200), allowNull: true}
+}, {indexes: [
+        {
+            unique: true,
+            fields: ['userId', 'productId'],
+        }
+    ]})
 
 const Type = sequelize.define('type', {
     id: {primaryKey: true, type: DataTypes.INTEGER, allowNull: false, autoIncrement: true},
@@ -72,8 +77,6 @@ const Product = sequelize.define('product', {
     stock: {type: DataTypes.INTEGER, allowNull: false, defaultValue: 0
     }
 });
-
-
 
 const Order_item = sequelize.define('order_item', {
     id: {primaryKey: true, type: DataTypes.INTEGER, allowNull: false, autoIncrement: true},

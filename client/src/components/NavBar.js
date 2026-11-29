@@ -31,14 +31,15 @@ const NavBar = observer(() => {
 
                 {user.isAuth ? (
                     <Nav className="ms-auto">
-
-                        <Button
-                            variant="outline-light"
-                            className='me-2'
-                            onClick={() => navigate(ADMINLTE_ROUTE)}
-                        >
-                            Admin panel
-                        </Button>
+                        {user.user.role === "ADMIN" && (
+                            <Button
+                                variant="outline-light"
+                                className='me-2'
+                                onClick={() => navigate(ADMINLTE_ROUTE)}
+                            >
+                                Admin panel
+                            </Button>
+                        )}
 
                         <Button
                         variant="outline-light"
@@ -53,7 +54,7 @@ const NavBar = observer(() => {
                         className='me-2'
                         onClick={()=> navigate(ORDER_ROUTE)}
                         >
-                            Order
+                            Orders
                         </Button>
 
                         <Button
