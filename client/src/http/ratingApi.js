@@ -5,8 +5,13 @@ export const fetchFeedbacks = async (id) => {
     return data
 }
 
-export const addFeedback = async (id, rate, feedback) => {
-    const {data} = await $authHost.post('api/rating', {id, rate, feedback})
+export const checkReview = async (productId) => {
+    const {data} = await $authHost.get('api/rating/can-review/' + productId)
+    return data
+}
+
+export const addFeedback = async (productId, rate, feedback) => {
+    const {data} = await $authHost.post('api/rating', {productId, rate, feedback})
     return data
 }
 

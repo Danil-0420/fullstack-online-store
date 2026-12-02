@@ -76,6 +76,7 @@ const ProductPage = () => {
         );
     }
 
+
     const images = product.product_imgs || [];
     const characteristics = product.info || [];
     const selectedImage = images[activeImage];
@@ -262,7 +263,8 @@ const ProductPage = () => {
                 </Card>
             </section>
 
-            <Feedback/>
+            <Feedback productId={product.id} />
+
         </Container>
     );
 };

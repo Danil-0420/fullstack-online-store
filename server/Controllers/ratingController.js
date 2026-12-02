@@ -2,6 +2,7 @@ const {Op} = require('sequelize')
 const ApiError = require('../error/ApiError')
 const {Rating, Order_item, User} = require('../models/models')
 const {Order} = require('../models/models')
+const {json} = require("express");
 
 
 
@@ -23,6 +24,49 @@ class ratingController {
 
             return res.json({feedback})
         } catch(e){
+            next(ApiError.badRequest(e.message))
+        }
+    }
+
+    async checkReview(req, res, next){
+        try{
+            const {productId} = req.params
+            if(!productId){
+                return next(ApiError.notFound('Product not found'))
+            }
+            const deliveredOrderItem = await Order_item.findOne({
+                where: {
+                    productId
+                },
+                include: [
+                    {
+                        model: Order,
+                        where: {
+                            userId: req.user.id,
+                            status: "Delivered"
+                        },
+                        attributes: ['id'],
+                        required: true
+                    }
+                ]
+            })
+            if(!deliveredOrderItem){
+                return res.json({canReview: false})
+            }
+
+            const existedFeedBack = await Rating.findOne({where:{
+                    userId: req.user.id,
+                    productId
+                }})
+
+            if(existedFeedBack){
+                return res.json({canReview: false})
+            }
+
+            return res.json({canReview: true})
+
+        }
+        catch(e){
             next(ApiError.badRequest(e.message))
         }
     }

@@ -1,25 +1,100 @@
 import {useEffect, useState} from "react";
-import {useParams} from "react-router-dom";
-import {fetchFeedbacks} from "../http/ratingApi";
-import {Card, Col, Container, Image, OverlayTrigger, Row, Spinner, Tooltip} from "react-bootstrap";
+import {addFeedback, checkReview, fetchFeedbacks} from "../http/ratingApi";
+import {Button, Col, Container, Image, OverlayTrigger, Row, Spinner, Tooltip} from "react-bootstrap";
 import info from "../assets/info.png";
+import FeedbackModal from "./Modals/FeedbackModal";
 
-const Feedback = ()=>{
+
+const Feedback = ({productId})=>{
 
     const [feedbacks, setFeedback] = useState([])
     const [error, setError] = useState("")
     const [loading, setLoading] = useState(true)
+    const [canReview, setCanReview] = useState(false)
+    const [reviewLoading, setReviewLoading] = useState(false)
+    const [reviewError, setReviewError] = useState('')
+    const [reviewModalVisible, setReviewModalVisible] = useState(false);
+    const [reviewModalLoading, setReviewModalLoading] = useState(false);
+    const [reviewModalError, setReviewModalError] = useState("")
 
-    const {id} = useParams()
 
     useEffect(() => {
+        let cancelled = false
+
         setLoading(true)
         setError("")
-        fetchFeedbacks(id).then(data => {setFeedback(data)}).catch(err => setError("There are no feedbacks")).finally(() => {
-            setLoading(false)
+        fetchFeedbacks(productId).then(data => {
+            if(!cancelled){
+                if(!data){
+                    setError("Error fetching feedback")
+                }else{
+                    setFeedback(data)
+                }
+            }
+        }).catch(err => {
+            if(!cancelled){
+                setError("There are no feedbacks")
+            }
+        }
+        ).finally(() => {
+            if(!cancelled){
+                setLoading(false)
+            }
         })
-    }, [id])
-    if(loading){
+        return () => {
+            cancelled = true
+        }
+    }, [productId])
+
+
+    useEffect(() => {
+        let cancelled = false
+        setReviewLoading(true)
+        setReviewError('')
+        setCanReview(false)
+        checkReview(productId).then(data => {
+            if(!cancelled){
+                setCanReview(data.canReview)
+            }
+        }).catch(err => {
+            if(!cancelled){
+                setReviewError(err.response?.data?.message || "Unknown error")
+            }
+        }).finally(() => {
+            if(!cancelled){
+                setReviewLoading(false)
+            }
+        })
+        return () => {
+            cancelled = true
+        }
+    }, [productId])
+
+
+    const handleAddReview = async (rate, review) => {
+        if(reviewModalLoading) return
+        console.log({productId, rate, review})
+        try{
+            setReviewModalLoading(true)
+            setReviewModalError("")
+            await addFeedback(productId, rate, review)
+
+            const updatedFeedbacks = await fetchFeedbacks(productId)
+            setFeedback(updatedFeedbacks)
+
+            setReviewModalVisible(false)
+            setCanReview(false)
+
+        }catch(e){
+            setReviewModalError(e.response?.data?.message || "Unknown error")
+        }finally {
+            setReviewModalLoading(false)
+        }
+    }
+
+
+
+    if(loading || reviewLoading){
         return (
             <Container>
                 <Spinner animation="border" role="status">
@@ -28,6 +103,16 @@ const Feedback = ()=>{
             </Container>
         )
     }
+
+    if(error || reviewError){
+        return (
+            <Container>
+                <p className='text-danger'>{error || reviewError}</p>
+            </Container>
+        )
+    }
+
+
 
     return (
         <div className="mt-5">
@@ -69,6 +154,16 @@ const Feedback = ()=>{
                     </Row>
                 </div>
             ))}
+            {canReview && (
+                <Button onClick={() => setReviewModalVisible(true)} variant="outline-success">Write a review</Button>
+            )}
+            <FeedbackModal
+                show={reviewModalVisible}
+                onHide={() => {setReviewModalVisible(false)}}
+                onConfirm={handleAddReview}
+                feedbackLoading={reviewModalLoading}
+                error={reviewModalError}
+            />
         </div>
     )
 
